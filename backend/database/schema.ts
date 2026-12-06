@@ -44,7 +44,7 @@ export class ClipSchema extends BaseModel {
   @column()
   declare audioFilename: string | null
   @column()
-  declare audioStart: number
+  declare audioStart: number | null
   @column()
   declare audioType: string | null
   @column()
@@ -84,9 +84,9 @@ export class ClipSchema extends BaseModel {
   @column()
   declare userId: string
   @column()
-  declare videoEnd: number
+  declare videoEnd: number | null
   @column()
-  declare videoStart: number
+  declare videoStart: number | null
   @column()
   declare views: number
 }
