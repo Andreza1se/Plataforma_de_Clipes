@@ -8,34 +8,7 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class ClipSchema extends BaseModel {
-  static $columns = [
-    'art',
-    'audioEnd',
-    'audioFilename',
-    'audioStart',
-    'audioType',
-    'category',
-    'community',
-    'createdAt',
-    'creator',
-    'description',
-    'duration',
-    'id',
-    'likes',
-    'mediaFilename',
-    'mediaType',
-    'music',
-    'musicId',
-    'status',
-    'theme',
-    'tiktokUrl',
-    'title',
-    'updatedAt',
-    'userId',
-    'videoEnd',
-    'videoStart',
-    'views',
-  ] as const
+  static $columns = ['art', 'audioEnd', 'audioFilename', 'audioStart', 'audioType', 'category', 'community', 'createdAt', 'creator', 'description', 'duration', 'id', 'likes', 'mediaFilename', 'mediaType', 'music', 'musicId', 'status', 'theme', 'tiktokUrl', 'title', 'updatedAt', 'userId', 'videoEnd', 'videoStart', 'views'] as const
   $columns = ClipSchema.$columns
   @column()
   declare art: string
