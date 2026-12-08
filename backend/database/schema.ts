@@ -8,34 +8,7 @@ import { BaseModel, column } from '@adonisjs/lucid/orm'
 import { DateTime } from 'luxon'
 
 export class ClipSchema extends BaseModel {
-  static $columns = [
-    'art',
-    'audioEnd',
-    'audioFilename',
-    'audioStart',
-    'audioType',
-    'category',
-    'community',
-    'createdAt',
-    'creator',
-    'description',
-    'duration',
-    'id',
-    'likes',
-    'mediaFilename',
-    'mediaType',
-    'music',
-    'musicId',
-    'status',
-    'theme',
-    'tiktokUrl',
-    'title',
-    'updatedAt',
-    'userId',
-    'videoEnd',
-    'videoStart',
-    'views',
-  ] as const
+  static $columns = ['art', 'audioEnd', 'audioFilename', 'audioStart', 'audioType', 'category', 'community', 'createdAt', 'creator', 'description', 'duration', 'id', 'likes', 'mediaFilename', 'mediaType', 'music', 'musicId', 'status', 'theme', 'tiktokUrl', 'title', 'updatedAt', 'userId', 'videoEnd', 'videoStart', 'views'] as const
   $columns = ClipSchema.$columns
   @column()
   declare art: string
@@ -92,7 +65,7 @@ export class ClipSchema extends BaseModel {
 }
 
 export class UserSchema extends BaseModel {
-  static $columns = ['createdAt', 'email', 'fullName', 'id', 'password', 'updatedAt'] as const
+  static $columns = ['createdAt', 'email', 'fullName', 'id', 'password', 'role', 'updatedAt'] as const
   $columns = UserSchema.$columns
   @column.dateTime({ autoCreate: true })
   declare createdAt: DateTime
@@ -104,6 +77,8 @@ export class UserSchema extends BaseModel {
   declare id: number
   @column({ serializeAs: null })
   declare password: string
+  @column()
+  declare role: string
   @column.dateTime({ autoCreate: true, autoUpdate: true })
   declare updatedAt: DateTime | null
 }

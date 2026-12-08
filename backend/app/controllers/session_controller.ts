@@ -8,6 +8,15 @@ import type { HttpContext } from '@adonisjs/core/http'
  * and logging out.
  */
 export default class SessionController {
+  private serialize(user: User) {
+    return {
+      id: String(user.id),
+      name: user.fullName || user.email,
+      email: user.email,
+      role: user.role || 'Usuário',
+      joined: user.createdAt.toFormat('dd LLL yyyy'),
+    }
+  }
   /**
    * Display the login page
    */
@@ -26,11 +35,23 @@ export default class SessionController {
     response.redirect().toRoute('dashboard')
   }
 
+  async apiStore({ request, auth, response }: HttpContext) {
+    const { email, password } = await request.validateUsing(loginValidator)
+    const user = await User.verifyCredentials(email, password)
+    await auth.use('web').login(user)
+    return response.json(this.serialize(user))
+  }
+
   /**
    * Log out the current user and destroy their session
    */
   async destroy({ auth, response }: HttpContext) {
     await auth.use('web').logout()
     response.redirect().toRoute('session.create')
+  }
+
+  async apiDestroy({ auth, response }: HttpContext) {
+    await auth.use('web').logout()
+    return response.noContent()
   }
 }

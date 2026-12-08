@@ -4,7 +4,9 @@
  */
 
 export const controllers = {
+  Admin: () => import('#controllers/admin_controller'),
   Clips: () => import('#controllers/clips_controller'),
   NewAccount: () => import('#controllers/new_account_controller'),
+  Profile: () => import('#controllers/profile_controller'),
   Session: () => import('#controllers/session_controller'),
 }

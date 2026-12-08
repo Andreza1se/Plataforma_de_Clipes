@@ -3,7 +3,7 @@ import app from '@adonisjs/core/services/app'
 import vine from '@vinejs/vine'
 import { randomUUID } from 'node:crypto'
 import { createReadStream, existsSync, statSync } from 'node:fs'
-import { mkdir } from 'node:fs/promises'
+import { mkdir, unlink } from 'node:fs/promises'
 import path from 'node:path'
 import type { HttpContext } from '@adonisjs/core/http'
 
@@ -15,8 +15,6 @@ const createClipValidator = vine.compile(
     category: vine.string().trim().maxLength(80),
     music: vine.string().trim().maxLength(160).optional(),
     musicId: vine.string().trim().maxLength(40).optional(),
-    creator: vine.string().trim().minLength(2).maxLength(80),
-    userId: vine.string().trim().minLength(1).maxLength(80),
     duration: vine.string().trim().maxLength(8).optional(),
     videoStart: vine.number().min(0).optional(),
     videoEnd: vine.number().min(0).optional(),
@@ -83,12 +81,35 @@ function serialize(clip: Clip) {
 }
 
 export default class ClipsController {
-  async index({ response }: HttpContext) {
-    const clips = await Clip.query().orderBy('createdAt', 'desc')
-    return response.json(clips.map(serialize))
+  async index({ request, response, auth }: HttpContext) {
+    const page = Math.max(1, Number(request.input('page', 1)) || 1)
+    const perPage = Math.min(50, Math.max(1, Number(request.input('perPage', 12)) || 12))
+    const query = Clip.query()
+    if (auth.user?.role !== 'Admin') {
+      query.where((builder) => {
+        builder.where('status', 'Publicado')
+        if (auth.user) builder.orWhere('userId', String(auth.user.id))
+      })
+    }
+    const community = String(request.input('community', '')).trim().slice(0, 80)
+    const category = String(request.input('category', '')).trim().slice(0, 80)
+    const search = String(request.input('q', '')).trim().slice(0, 120)
+    if (community) query.where('community', community)
+    if (category) query.where('category', category)
+    if (search) {
+      query.where((builder) => {
+        builder
+          .where('title', 'like', `%${search}%`)
+          .orWhere('description', 'like', `%${search}%`)
+          .orWhere('creator', 'like', `%${search}%`)
+          .orWhere('category', 'like', `%${search}%`)
+      })
+    }
+    const result = await query.orderBy('createdAt', 'desc').paginate(page, perPage)
+    return response.json({ data: result.all().map(serialize), meta: result.getMeta() })
   }
 
-  async store({ request, response }: HttpContext) {
+  async store({ request, response, auth }: HttpContext) {
     const payload = await request.validateUsing(createClipValidator)
     const video = request.file('video', {
       size: '20mb',
@@ -167,6 +188,8 @@ export default class ClipsController {
 
     const clip = await Clip.create({
       ...payload,
+      creator: auth.user!.fullName || auth.user!.email,
+      userId: String(auth.user!.id),
       music: payload.music || null,
       musicId: payload.musicId || null,
       duration: payload.duration || '0:30',
@@ -189,18 +212,38 @@ export default class ClipsController {
     return response.created(serialize(clip))
   }
 
-  async update({ params, request, response }: HttpContext) {
+  async update({ params, request, response, auth }: HttpContext) {
     const clip = await Clip.find(Number(params.id))
     if (!clip) return response.notFound({ message: 'Clipe não encontrado.' })
+    if (auth.user?.role !== 'Admin' && String(clip.userId) !== String(auth.user?.id)) {
+      return response.forbidden({ message: 'Você não pode alterar este clipe.' })
+    }
 
     const status = request.input('status')
     if (status !== 'Pendente' && status !== 'Publicado') {
       return response.badRequest({ message: 'Estado de publicação inválido.' })
     }
+    if (auth.user?.role !== 'Admin')
+      return response.forbidden({ message: 'Apenas administradores podem alterar o status.' })
 
     clip.status = status
     await clip.save()
     return response.json(serialize(clip))
+  }
+
+  async destroy({ params, response, auth }: HttpContext) {
+    const clip = await Clip.find(Number(params.id))
+    if (!clip) return response.notFound({ message: 'Clipe não encontrado.' })
+    if (auth.user?.role !== 'Admin' && String(clip.userId) !== String(auth.user?.id)) {
+      return response.forbidden({ message: 'Você não pode remover este clipe.' })
+    }
+    const files = [clip.mediaFilename, clip.audioFilename].filter(Boolean) as string[]
+    for (const filename of files) {
+      const filePath = path.join(app.makePath('storage', 'clips'), filename)
+      if (existsSync(filePath)) await unlink(filePath).catch(() => {})
+    }
+    await clip.delete()
+    return response.noContent()
   }
 
   async media({ params, request, response }: HttpContext) {

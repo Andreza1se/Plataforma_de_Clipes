@@ -3,30 +3,57 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#111411">
-  <title>FanClips — comunidades em clipes</title>
+  <meta name="theme-color" content="#0f0f11">
+  <title>FanClips — seu feed de fandoms</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
   <header class="topbar">
-    <a class="brand" href="#feed" aria-label="FanClips, início"><span class="brand-mark">F</span><span>FanClips</span></a>
-    <nav class="main-nav" aria-label="Navegação principal">
-      <button class="nav-link active" data-view="feed">Para você</button>
-      <button class="nav-link" data-view="communities">Comunidades</button>
-      <button class="nav-link" data-view="watched">Assistidos</button>
-    </nav>
-    <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar clipes ou criadores" aria-label="Buscar clipes ou criadores"><kbd>/</kbd></label>
-    <div class="top-actions"><button class="button button-primary" data-action="upload"><span aria-hidden="true">＋</span> Criar Clip</button><button class="avatar-button" id="account-button" aria-label="Abrir perfil">CA</button></div>
+    <a class="brand" href="#feed" data-view="feed" aria-label="FanClips, início"><span class="brand-mark" aria-hidden="true">▶</span><span>Fan<span class="brand-accent">Clips</span></span></a>
+    <label class="search"><span aria-hidden="true">⌕</span><input id="search" type="search" placeholder="Buscar edits, criadores ou #fandoms..." aria-label="Buscar edits, criadores ou fandoms"><kbd>/</kbd></label>
+    <div class="top-actions"><button class="button button-primary upload-trigger" data-action="upload"><span aria-hidden="true">＋</span> <span>Novo Edit</span></button><div class="account-wrap"><button class="avatar-button" id="account-button" aria-label="Abrir perfil" aria-haspopup="menu" aria-expanded="false">CA</button><div class="account-menu" id="account-menu" role="menu" hidden></div></div></div>
   </header>
-
-  <main id="app" class="app-shell" tabindex="-1"></main>
+  <div class="site-shell">
+    <aside class="side-nav" aria-label="Explorar FanClips">
+      <div>
+        <nav class="side-nav-links" aria-label="Navegação principal">
+          <button class="nav-link active" data-view="feed"><span aria-hidden="true">⌂</span> Para você</button>
+          <button class="nav-link" data-view="communities"><span aria-hidden="true">♨</span> Comunidades</button>
+          <button class="nav-link" data-view="watched"><span aria-hidden="true">◷</span> Assistidos</button>
+          <button class="nav-link" data-action="profile"><span aria-hidden="true">♙</span> Perfil</button>
+        </nav>
+        <section class="sidebar-fandoms" aria-label="Filtrar por fandom">
+          <h2>Fandoms em alta</h2>
+          <div class="sidebar-tags">
+            <button class="tag-filter active" data-category="">#Todos</button>
+            <button class="tag-filter" data-category="Futebol">#Futebol</button>
+            <button class="tag-filter" data-category="K-pop">#K-pop</button>
+            <button class="tag-filter" data-category="Doramas">#Doramas</button>
+            <button class="tag-filter" data-category="Anime">#Anime</button>
+            <button class="tag-filter" data-category="Séries">#Séries</button>
+            <button class="tag-filter" data-category="Memes">#Memes</button>
+          </div>
+        </section>
+      </div>
+      <div class="side-footer"><strong>Dica de navegação</strong><p>Role a página ou use <kbd>↑</kbd> <kbd>↓</kbd> para trocar de clipe.</p></div>
+    </aside>
+    <main id="app" class="app-shell" tabindex="-1"></main>
+  </div>
+  <nav class="bottom-nav" aria-label="Navegação móvel">
+    <button data-view="feed" class="active"><span aria-hidden="true">⌂</span><small>Início</small></button>
+    <button data-view="communities"><span aria-hidden="true">♨</span><small>Fandoms</small></button>
+    <button data-action="upload" class="bottom-upload" aria-label="Criar edit"><span aria-hidden="true">＋</span></button>
+    <button data-view="watched"><span aria-hidden="true">◷</span><small>Histórico</small></button>
+    <button data-action="profile"><span aria-hidden="true">♙</span><small>Perfil</small></button>
+  </nav>
   <div id="toast" class="toast" role="status" aria-live="polite"></div>
   <dialog id="auth-dialog" class="dialog"></dialog>
   <dialog id="upload-dialog" class="dialog"></dialog>
   <dialog id="detail-dialog" class="dialog dialog-wide"></dialog>
+  <dialog id="comments-dialog" class="dialog comments-drawer"></dialog>
   <script src="app.js" defer></script>
 </body>
 </html>

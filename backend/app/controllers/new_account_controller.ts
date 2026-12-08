@@ -8,6 +8,15 @@ import type { HttpContext } from '@adonisjs/core/http'
  * new user accounts.
  */
 export default class NewAccountController {
+  private serialize(user: User) {
+    return {
+      id: String(user.id),
+      name: user.fullName || user.email,
+      email: user.email,
+      role: user.role || 'Usuário',
+      joined: user.createdAt.toFormat('dd LLL yyyy'),
+    }
+  }
   /**
    * Display the signup page
    */
@@ -20,9 +29,16 @@ export default class NewAccountController {
    */
   async store({ request, response, auth }: HttpContext) {
     const { fullName, email, password } = await request.validateUsing(signupValidator)
-    const user = await User.create({ fullName, email, password })
+    const user = await User.create({ fullName, email, password, role: 'Usuário' })
 
     await auth.use('web').login(user)
     response.redirect().toRoute('dashboard')
+  }
+
+  async apiStore({ request, response, auth }: HttpContext) {
+    const { fullName, email, password } = await request.validateUsing(signupValidator)
+    const user = await User.create({ fullName, email, password, role: 'Usuário' })
+    await auth.use('web').login(user)
+    return response.created(this.serialize(user))
   }
 }

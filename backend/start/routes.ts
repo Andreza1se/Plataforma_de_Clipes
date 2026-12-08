@@ -10,11 +10,15 @@
 import { middleware } from '#start/kernel'
 import { controllers } from '#generated/controllers'
 import ClipsController from '#controllers/clips_controller'
+import ProfileController from '#controllers/profile_controller'
+import AdminController from '#controllers/admin_controller'
 import app from '@adonisjs/core/services/app'
 import router from '@adonisjs/core/services/router'
 import { readFile } from 'node:fs/promises'
 
 const clips = new ClipsController()
+const profile = new ProfileController()
+const admin = new AdminController()
 
 router
   .get('/', async ({ response }) => {
@@ -33,9 +37,24 @@ router.get('/app.js', async ({ response }) => {
   return response.send(await readFile(app.makePath('../app.js')))
 })
 
+router.get('/api/csrf', ({ request, response }) => response.json({ token: request.csrfToken }))
 router.get('/api/clips', (ctx) => clips.index(ctx))
-router.post('/api/clips', (ctx) => clips.store(ctx))
-router.patch('/api/clips/:id', (ctx) => clips.update(ctx))
+router
+  .group(() => {
+    router.get('/api/me', (ctx) => profile.me(ctx))
+    router.patch('/api/me', (ctx) => profile.update(ctx))
+    router.post('/api/clips', (ctx) => clips.store(ctx))
+    router.delete('/api/clips/:id', (ctx) => clips.destroy(ctx))
+    router.post('/api/auth/logout', [controllers.Session, 'apiDestroy'])
+  })
+  .use(middleware.apiAuth())
+
+router
+  .group(() => {
+    router.get('/api/admin/users', (ctx) => admin.users(ctx))
+    router.patch('/api/clips/:id', (ctx) => clips.update(ctx))
+  })
+  .use(middleware.admin())
 router.get('/media/:filename', (ctx) => clips.media(ctx))
 router.get('/assets/videos/:category/:filename', (ctx) => clips.assetMedia(ctx))
 
@@ -48,6 +67,9 @@ router
     router.post('login', [controllers.Session, 'store'])
   })
   .use(middleware.guest())
+
+router.post('/api/auth/register', [controllers.NewAccount, 'apiStore'])
+router.post('/api/auth/login', [controllers.Session, 'apiStore'])
 
 router
   .group(() => {
