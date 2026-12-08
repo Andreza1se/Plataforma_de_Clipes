@@ -291,12 +291,12 @@ function CommunityCreateForm({ onCreated }) {
 }
 
 /* ---------- Criar clipe (envio de vídeo) ---------- */
-function UploadScreen({ user, clipsCount, onDone }) {
+function UploadScreen({ user, clipsCount, communityList, onDone }) {
   const [asset, setAsset] = useState(null);
   const [tiktok, setTiktok] = useState('');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
-  const [communityId, setCommunityId] = useState(communities[0].id);
+  const [communityId, setCommunityId] = useState(communityList[0]?.id || '');
   const [sending, setSending] = useState(false);
 
   const pick = async () => {
@@ -321,18 +321,22 @@ function UploadScreen({ user, clipsCount, onDone }) {
     if (title.trim().length < 4) return Alert.alert('Título', 'O título precisa ter pelo menos 4 letras.');
     if (description.trim().length < 10) return Alert.alert('Descrição', 'A descrição precisa ter pelo menos 10 letras.');
 
-    const community = communities.find((c) => c.id === communityId);
+    const selectedCommunity = communityList.find((c) => c.id === communityId);
+    if (!selectedCommunity) {
+      Alert.alert('Comunidade', 'Escolha uma comunidade disponível para o clipe.');
+      return;
+    }
     const payload = new FormData();
     payload.append('title', title.trim());
     payload.append('description', description.trim());
-    payload.append('community', community.id);
-    payload.append('category', community.category);
+    payload.append('community', selectedCommunity.id);
+    payload.append('category', selectedCommunity.category);
     payload.append('creator', user.name);
     payload.append('userId', String(user.id));
     payload.append('music', 'Som original do vídeo');
     payload.append('musicId', 'original-audio');
     payload.append('duration', fmtDuration(asset?.duration));
-    payload.append('art', community.icon);
+    payload.append('art', selectedCommunity.icon);
     payload.append('theme', ['thumb-field', 'thumb-ball', 'thumb-stage', 'thumb-road'][clipsCount % 4]);
     if (asset) {
       const mime = asset.mimeType || 'video/mp4';
@@ -381,7 +385,7 @@ function UploadScreen({ user, clipsCount, onDone }) {
 
         <Text style={[st.label, { marginTop: 14 }]}>Comunidade</Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
-          {communities.map((c) => (
+          {communityList.map((c) => (
             <Pressable key={c.id} onPress={() => setCommunityId(c.id)}
               style={[st.tag, communityId === c.id && { borderColor: C.lime, backgroundColor: '#351522' }]}>
               <Text style={[st.tagText, communityId === c.id && { color: C.lime }]}>{c.icon} {c.name}</Text>
@@ -611,7 +615,10 @@ export default function App() {
       try { const token = await getCsrf(); const res = await fetch(`${API_URL}/api/communities/${encodeURIComponent(item.id)}`, { method: 'DELETE', credentials: 'include', headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json' } }); if (!res.ok) throw new Error(`Erro ${res.status}`); await loadCommunities(); if (community === item.id) setCommunity(''); } catch (e) { Alert.alert('Não foi possível excluir', e.message); }
     } }] );
   };
-  const goView = (v) => { setView(v); setCommunity(''); setSwipeStarted(false); setActiveSwipeIndex(0); };
+  const goView = (v) => {
+    setView(v); setCommunity(''); setSwipeStarted(false); setActiveSwipeIndex(0);
+    if (v === 'communities' || v === 'create') loadCommunities();
+  };
 
   if (!fontsLoaded && !fontError) {
     return <View style={[st.screen, st.center]}><ActivityIndicator color={C.lime} size="large" /></View>;
@@ -686,7 +693,7 @@ export default function App() {
       </View>
 
       {view === 'create' ? (
-        user ? <UploadScreen user={user} clipsCount={allClips.length} onDone={() => { load(); setView('profile'); }} />
+        user ? <UploadScreen user={user} clipsCount={allClips.length} communityList={communityList} onDone={() => { load(); setView('profile'); }} />
           : <AuthScreen onAuth={login} onRegister={register} reason="Para enviar clipes" />
       ) : view === 'profile' ? (
         user ? <ProfileScreen user={user} allClips={allClips} onLogout={logout} onOpen={openClip} onApproved={load} canLoadMore={pageMeta && pageMeta.currentPage < pageMeta.lastPage} onLoadMore={loadMore} />
