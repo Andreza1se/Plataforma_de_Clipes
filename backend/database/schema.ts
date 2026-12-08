@@ -64,6 +64,46 @@ export class ClipSchema extends BaseModel {
   declare views: number
 }
 
+export class CommunitySchema extends BaseModel {
+  static $columns = ['category', 'color', 'createdAt', 'description', 'icon', 'id', 'name', 'ownerId', 'slug', 'updatedAt'] as const
+  $columns = CommunitySchema.$columns
+  @column()
+  declare category: string
+  @column()
+  declare color: string
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column()
+  declare description: string
+  @column()
+  declare icon: string
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare name: string
+  @column()
+  declare ownerId: number | null
+  @column()
+  declare slug: string
+  @column.dateTime({ autoCreate: true, autoUpdate: true })
+  declare updatedAt: DateTime | null
+}
+
+export class CommunityMemberSchema extends BaseModel {
+  static $columns = ['communityId', 'createdAt', 'id', 'role', 'userId'] as const
+  $columns = CommunityMemberSchema.$columns
+  @column()
+  declare communityId: number
+  @column.dateTime({ autoCreate: true })
+  declare createdAt: DateTime
+  @column({ isPrimary: true })
+  declare id: number
+  @column()
+  declare role: string
+  @column()
+  declare userId: number
+}
+
 export class UserSchema extends BaseModel {
   static $columns = ['createdAt', 'email', 'fullName', 'id', 'password', 'role', 'updatedAt'] as const
   $columns = UserSchema.$columns

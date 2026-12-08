@@ -12,6 +12,7 @@ import { controllers } from '#generated/controllers'
 import ClipsController from '#controllers/clips_controller'
 import ProfileController from '#controllers/profile_controller'
 import AdminController from '#controllers/admin_controller'
+import CommunitiesController from '#controllers/communities_controller'
 import app from '@adonisjs/core/services/app'
 import router from '@adonisjs/core/services/router'
 import { readFile } from 'node:fs/promises'
@@ -19,6 +20,7 @@ import { readFile } from 'node:fs/promises'
 const clips = new ClipsController()
 const profile = new ProfileController()
 const admin = new AdminController()
+const communitiesApi = new CommunitiesController()
 
 router
   .get('/', async ({ response }) => {
@@ -39,12 +41,19 @@ router.get('/app.js', async ({ response }) => {
 
 router.get('/api/csrf', ({ request, response }) => response.json({ token: request.csrfToken }))
 router.get('/api/clips', (ctx) => clips.index(ctx))
+router.get('/api/communities', (ctx) => communitiesApi.index(ctx))
+router.get('/api/communities/:slug', (ctx) => communitiesApi.show(ctx))
 router
   .group(() => {
     router.get('/api/me', (ctx) => profile.me(ctx))
     router.patch('/api/me', (ctx) => profile.update(ctx))
     router.post('/api/clips', (ctx) => clips.store(ctx))
     router.delete('/api/clips/:id', (ctx) => clips.destroy(ctx))
+    router.post('/api/communities', (ctx) => communitiesApi.store(ctx))
+    router.post('/api/communities/:slug/join', (ctx) => communitiesApi.join(ctx))
+    router.delete('/api/communities/:slug/members/me', (ctx) => communitiesApi.leave(ctx))
+    router.post('/api/communities/:slug/members', (ctx) => communitiesApi.addMember(ctx))
+    router.delete('/api/communities/:slug', (ctx) => communitiesApi.destroy(ctx))
     router.post('/api/auth/logout', [controllers.Session, 'apiDestroy'])
   })
   .use(middleware.apiAuth())

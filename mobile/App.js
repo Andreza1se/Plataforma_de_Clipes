@@ -37,6 +37,13 @@ const communities = [
   { id: 'memes', name: 'Laje dos Memes', members: '5,2 mil', icon: '😂', ring: ['#ffe9a0', '#f5b9dd', '#a7a0ff'], category: 'Memes' },
 ];
 
+const fallbackRing = ['#fe2c55', '#ff8aa3', '#9e8cff'];
+const communityRing = (item) => (
+  Array.isArray(item?.ring) && item.ring.length >= 2
+    ? item.ring
+    : communities.find((community) => community.id === item?.id)?.ring || fallbackRing
+);
+
 /* Fundos das miniaturas (aproximação dos gradientes do site) */
 const THUMBS = {
   'thumb-field': ['#4f1c32', '#28253c', '#101014'],
@@ -136,7 +143,7 @@ function SwipeClip({ clip, onPress, active }) {
 function Ring({ item, onPress }) {
   return (
     <Pressable style={st.fandomItem} onPress={onPress}>
-      <LinearGradient colors={item.ring} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.ring}>
+      <LinearGradient colors={communityRing(item)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.ring}>
         <View style={st.ringInner}><Text style={{ fontSize: 23 }}>{item.icon}</Text></View>
       </LinearGradient>
       <Text style={st.fandomName} numberOfLines={1}>{item.name}</Text>
@@ -247,6 +254,39 @@ function AuthScreen({ onAuth, onRegister, reason }) {
         <Text style={st.small}>A autenticação é feita pelo servidor FanClips.</Text>
       </View>
     </ScrollView>
+  );
+}
+
+function CommunityCreateForm({ onCreated }) {
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState('');
+  const [description, setDescription] = useState('');
+  const [sending, setSending] = useState(false);
+  const create = async () => {
+    if (name.trim().length < 2 || category.trim().length < 2 || description.trim().length < 10) {
+      Alert.alert('Dados incompletos', 'Informe nome, categoria e uma descrição com pelo menos 10 caracteres.');
+      return;
+    }
+    try {
+      setSending(true);
+      const token = await getCsrf();
+      const res = await fetch(`${API_URL}/api/communities`, { method: 'POST', credentials: 'include', headers: { 'X-CSRF-TOKEN': token, 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify({ name: name.trim(), category: category.trim(), description: description.trim() }) });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || data.errors?.[0]?.message || `Erro ${res.status}`);
+      setName(''); setCategory(''); setDescription(''); onCreated(data);
+    } catch (e) { Alert.alert('Não foi possível criar', e.message); }
+    finally { setSending(false); }
+  };
+  return (
+    <View style={st.notice}>
+      <Text style={st.h2}>Criar comunidade</Text>
+      <Field label="Nome" value={name} onChangeText={setName} />
+      <Field label="Categoria" value={category} onChangeText={setCategory} />
+      <Field label="Descrição" value={description} onChangeText={setDescription} multiline style={[st.input, { minHeight: 76, textAlignVertical: 'top' }]} />
+      <Pressable style={[st.btn, st.btnPrimary, sending && { opacity: 0.6 }]} onPress={create} disabled={sending}>
+        {sending ? <ActivityIndicator color={C.limeText} /> : <Text style={st.btnPrimaryText}>Criar comunidade</Text>}
+      </Pressable>
+    </View>
   );
 }
 
@@ -429,6 +469,7 @@ export default function App() {
     SpaceGrotesk_500Medium, SpaceGrotesk_600SemiBold, SpaceGrotesk_700Bold,
   });
   const [allClips, setAllClips] = useState([]);
+  const [communityList, setCommunityList] = useState(communities);
   const [user, setUser] = useState(null);
   const [pageMeta, setPageMeta] = useState(null);
   const [loadingMore, setLoadingMore] = useState(false);
@@ -446,6 +487,13 @@ export default function App() {
   const [watched, setWatched] = useState([]);
   const loadingMoreRef = useRef(false);
   const filtersReadyRef = useRef(false);
+
+  const loadCommunities = useCallback(async () => {
+    try {
+      const res = await fetch(`${API_URL}/api/communities`, { credentials: 'include', headers: { Accept: 'application/json' } });
+      if (res.ok) setCommunityList(await res.json());
+    } catch {}
+  }, []);
 
   const load = useCallback(async (pageNumber = 1, append = false, filters = {}) => {
     if (append && loadingMoreRef.current) return;
@@ -487,9 +535,10 @@ export default function App() {
         const me = await fetch(`${API_URL}/api/me`, { credentials: 'include', headers: { Accept: 'application/json' } });
         if (me.ok) setUser(await me.json());
       } catch {}
+      await loadCommunities();
       await load(1, false, { community, q: query.trim() });
     })();
-  }, [load]);
+  }, [load, loadCommunities]);
 
   useEffect(() => {
     if (!filtersReadyRef.current) { filtersReadyRef.current = true; return; }
@@ -544,6 +593,24 @@ export default function App() {
     AsyncStorage.setItem(LIKES_KEY, JSON.stringify(next));
   };
   const goCommunity = (id) => { setCommunity(id); setCommunityMode('swipe'); setSwipeStarted(false); setActiveSwipeIndex(0); setView('feed'); };
+  const communityAction = async (item) => {
+    if (!user) { setView('profile'); Alert.alert('Entre na sua conta', 'Faça login para participar de comunidades.'); return; }
+    try {
+      const token = await getCsrf();
+      const joining = !item.joined;
+      const res = await fetch(`${API_URL}/api/communities/${encodeURIComponent(item.id)}${joining ? '/join' : '/members/me'}`, { method: joining ? 'POST' : 'DELETE', credentials: 'include', headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json' } });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) throw new Error(data.message || `Erro ${res.status}`);
+      await loadCommunities();
+      Alert.alert(joining ? 'Você entrou' : 'Você saiu', joining ? 'Agora você faz parte desta comunidade.' : 'Você saiu desta comunidade.');
+    } catch (e) { Alert.alert('Não foi possível atualizar', e.message); }
+  };
+  const deleteCommunity = async (item) => {
+    if (!item.canDelete) return;
+    Alert.alert('Excluir comunidade?', item.name, [{ text: 'Cancelar', style: 'cancel' }, { text: 'Excluir', style: 'destructive', onPress: async () => {
+      try { const token = await getCsrf(); const res = await fetch(`${API_URL}/api/communities/${encodeURIComponent(item.id)}`, { method: 'DELETE', credentials: 'include', headers: { 'X-CSRF-TOKEN': token, Accept: 'application/json' } }); if (!res.ok) throw new Error(`Erro ${res.status}`); await loadCommunities(); if (community === item.id) setCommunity(''); } catch (e) { Alert.alert('Não foi possível excluir', e.message); }
+    } }] );
+  };
   const goView = (v) => { setView(v); setCommunity(''); setSwipeStarted(false); setActiveSwipeIndex(0); };
 
   if (!fontsLoaded && !fontError) {
@@ -575,7 +642,7 @@ export default function App() {
         <Pressable onPress={() => goView('communities')}><Text style={st.link}>Ver todas</Text></Pressable>
       </View>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 18, paddingVertical: 16 }}>
-        {communities.map((item) => <Ring key={item.id} item={item} onPress={() => goCommunity(item.id)} />)}
+        {communityList.map((item) => <Ring key={item.id} item={item} onPress={() => goCommunity(item.id)} />)}
       </ScrollView>
       <View style={st.divider} />
       <View style={[st.sectionLine, { marginTop: 18, marginBottom: 12 }]}>
@@ -607,7 +674,7 @@ export default function App() {
 
       {/* Topbar */}
       <View style={st.topbar}>
-        <View style={st.brandMark}><Text style={st.brandMarkText}>F</Text></View>
+        <View style={st.brandMark}><Text style={st.brandMarkText}>▶</Text></View>
         <Text style={st.brand}>Fan<Text style={st.brandAccent}>Clips</Text></Text>
         <View style={st.search}>
           <Text style={{ color: C.muted, fontSize: 18 }}>⌕</Text>
@@ -628,18 +695,21 @@ export default function App() {
         <ScrollView contentContainerStyle={{ padding: 18, paddingBottom: 120, gap: 14 }}>
           <Heading eyebrow="Encontre sua galera" title="Comunidades"
             subtitle="Cada fandom tem seu espaço. Entre na conversa e compartilhe seus clipes favoritos." />
-          {communities.map((item) => (
+          {user ? <CommunityCreateForm onCreated={async () => { await loadCommunities(); }} /> : null}
+          {communityList.map((item) => (
             <View key={item.id} style={st.communityCard}>
-              <LinearGradient colors={item.ring} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.communityArt}>
+              <LinearGradient colors={communityRing(item)} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={st.communityArt}>
                 <Text style={{ fontSize: 38 }}>{item.icon}</Text>
               </LinearGradient>
               <View style={{ flex: 1, gap: 4 }}>
                 <Text style={st.eyebrow}>{item.category}</Text>
                 <Text style={st.communityName}>{item.name}</Text>
-                <Text style={st.small}>{item.members} fãs trocando edits, cenas favoritas e novidades.</Text>
-                <Pressable style={[st.btn, st.btnSubtle, { alignSelf: 'flex-start', marginTop: 8 }]} onPress={() => goCommunity(item.id)}>
-                  <Text style={st.btnSubtleText}>Abrir comunidade</Text>
-                </Pressable>
+                <Text style={st.small}>{item.members || 0} membros · {item.description}</Text>
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                  <Pressable style={[st.btn, st.btnSubtle, { alignSelf: 'flex-start', marginTop: 8 }]} onPress={() => goCommunity(item.id)}><Text style={st.btnSubtleText}>Abrir</Text></Pressable>
+                  {user ? <Pressable style={[st.btn, item.joined ? st.btnSubtle : st.btnPrimary, { alignSelf: 'flex-start', marginTop: 8 }]} onPress={() => communityAction(item)}><Text style={item.joined ? st.btnSubtleText : st.btnPrimaryText}>{item.joined ? 'Sair' : 'Entrar'}</Text></Pressable> : null}
+                  {item.canDelete ? <Pressable style={[st.btn, st.btnSubtle, { alignSelf: 'flex-start', marginTop: 8 }]} onPress={() => deleteCommunity(item)}><Text style={st.btnSubtleText}>Excluir</Text></Pressable> : null}
+                </View>
               </View>
             </View>
           ))}

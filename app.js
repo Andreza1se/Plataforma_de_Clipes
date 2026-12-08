@@ -1,5 +1,5 @@
 const STORE_KEY = 'fanclips-community-v1';
-const communities = [
+let communities = [
   { id: 'neymar', name: 'Brasileirão Insane Moments', members: '24,8 mil', icon: '⚽', color: 'fandom-green', category: 'Futebol' },
   { id: 'army', name: 'ARMY Forever Jungkook Postagem', members: '18,2 mil', icon: '💜', color: 'fandom-violet', category: 'K-pop' },
   { id: 'doramas', name: 'Dorameiros', members: '12,6 mil', icon: '🎞️', color: 'fandom-coral', category: 'Doramas' },
@@ -37,6 +37,7 @@ let audioPreviewUrl = '';
 let activeReelId = '';
 let reelObserver;
 let backendSearchTimer;
+let desktopAudioUnlocked = false;
 
 function safeUser(user) {
   if (!user) return null;
@@ -82,6 +83,17 @@ async function apiRequest(url, options = {}) {
 }
 function initials(name = 'CA') { return name.split(/\s+/).slice(0, 2).map(part => part[0]).join('').toUpperCase(); }
 function currentUser() { return db.user; }
+
+function unlockDesktopAudio() {
+  desktopAudioUnlocked = true;
+  const item = document.querySelector(`[data-reel-id="${CSS.escape(activeReelId)}"]`);
+  const video = item?.querySelector('.reel-video');
+  if (!video) return;
+  video.muted = false;
+  video.play().catch(() => {});
+  const audio = item.querySelector('.reel-audio');
+  if (audio) { audio.muted = false; audio.play().catch(() => {}); }
+}
 
 function notify(message) {
   const toast = document.querySelector('#toast'); toast.textContent = message; toast.classList.add('show');
@@ -135,7 +147,7 @@ function setupReelMedia(item, clip) {
     audio.src = clip.audioUrl;
     audio.className = 'reel-audio';
     audio.preload = 'metadata';
-    audio.muted = true;
+    audio.muted = !desktopAudioUnlocked;
     item.append(audio);
   }
   const syncAudio = () => {
@@ -186,7 +198,7 @@ function renderFeed() {
         <div class="reel-actions" aria-label="Ações do edit">
           <button class="reel-action like-action ${liked ? 'is-liked' : ''}" data-like="${escapeHTML(clip.id)}" aria-label="${liked ? 'Descurtir' : 'Curtir'} · ${clip.likes}" title="Curtir"><span aria-hidden="true">${liked ? '♥' : '♡'}</span><small>${clip.likes.toLocaleString('pt-BR')}</small></button>
           <button class="reel-action" data-open-comments="${escapeHTML(clip.id)}" aria-label="Comentários · ${(db.comments[clip.id] || []).length + (clip.comments || []).length}" title="Ver comentários"><span aria-hidden="true">▱</span><small>${((db.comments[clip.id] || []).length + (clip.comments || []).length).toLocaleString('pt-BR')}</small></button>
-          <button class="reel-action sound-action" data-sound="${escapeHTML(clip.id)}" aria-label="${clip.url || clip.tiktokUrl ? 'Ativar som' : 'Editar com som'}" title="Som"><span aria-hidden="true">${clip.url || clip.tiktokUrl ? '♬' : '♫'}</span><small>Som</small></button>
+          <button class="reel-action sound-action" data-sound="${escapeHTML(clip.id)}" aria-label="${clip.url || clip.tiktokUrl ? 'Ativar som' : 'Editar com som'}" title="Som"><span aria-hidden="true">${clip.url || clip.tiktokUrl ? (desktopAudioUnlocked ? '♪' : '♬') : '♫'}</span><small>Som</small></button>
           <button class="reel-action" data-share="${escapeHTML(clip.id)}" aria-label="Compartilhar clipe" title="Compartilhar"><span aria-hidden="true">↗</span><small>Enviar</small></button>
         </div>
         <div class="reel-progress" aria-hidden="true"><span></span></div>
@@ -215,7 +227,13 @@ function renderFeed() {
         const video = item.querySelector('.reel-video');
         if (entry.isIntersecting) {
           activeReelId = item.dataset.reelId;
-          if (video) video.play().catch(() => {});
+          if (video) {
+            video.muted = !desktopAudioUnlocked;
+            video.play().then(() => {
+              const audio = item.querySelector('.reel-audio');
+              if (audio && desktopAudioUnlocked) { audio.muted = false; audio.play().catch(() => {}); }
+            }).catch(() => {});
+          }
         } else if (video) video.pause();
       });
     }, { root: feed, threshold: 0.68 });
@@ -228,9 +246,38 @@ function renderFeed() {
 }
 
 function renderCommunities() {
-  const cards = communities.map(item => `<article class="community-card ${item.color}"><div class="community-art">${item.icon}</div><div class="community-card-copy"><div class="eyebrow">${item.category}</div><h2>${item.name}</h2><p>${item.members} fãs trocando edits, cenas favoritas e novidades.</p><button class="button button-subtle" data-community="${item.id}">Abrir comunidade</button></div></article>`).join('');
+  const user = currentUser();
+  const cards = communities.map(item => `
+    <article class="community-card ${item.color}">
+      <div class="community-art" aria-hidden="true">${escapeHTML(item.icon || '🎞️')}</div>
+      <div class="community-card-copy">
+        <div class="community-card-header">
+          <div class="eyebrow">${escapeHTML(item.category)}</div>
+          <h2>${escapeHTML(item.name)}</h2>
+          <p>${escapeHTML(item.description || 'Entre na conversa e compartilhe seus clipes favoritos.')} · ${item.members || 0} membros</p>
+        </div>
+
+        <div class="community-actions">
+          <button class="button button-subtle" data-community="${escapeHTML(item.id)}">Abrir comunidade</button>
+          ${user ? `
+            <button class="button button-quiet" data-community-join="${escapeHTML(item.id)}">${item.joined ? 'Sair' : 'Entrar'}</button>
+            ${item.canDelete ? `<button class="button button-danger" data-community-delete="${escapeHTML(item.id)}">Excluir</button>` : ''}
+          ` : ''}
+        </div>
+
+        ${user && item.canDelete ? `
+          <form class="community-invite" data-community-invite="${escapeHTML(item.id)}">
+            <input name="email" type="email" placeholder="Adicionar membro por e-mail..." aria-label="E-mail para adicionar à comunidade" required>
+            <button type="submit" class="button button-subtle">Adicionar</button>
+          </form>
+        ` : ''}
+      </div>
+    </article>
+  `).join('');
+
   document.querySelector('#app').classList.remove('app-feed');
   document.querySelector('#app').innerHTML = `${layoutHeading('Encontre sua galera', 'Comunidades', 'Cada fandom tem seu espaço. Entre na conversa e compartilhe seus clipes favoritos.')}
+  ${user ? `<form class="community-create form-panel" id="community-create-form"><h2>Criar comunidade</h2><div class="form-grid"><div class="field"><label>Nome</label><input name="name" required maxlength="100"></div><div class="field"><label>Categoria</label><input name="category" required maxlength="80"></div><div class="field full"><label>Descrição</label><textarea name="description" required minlength="10" maxlength="300"></textarea></div></div><button class="button button-primary">Criar comunidade</button></form>` : '<button class="button button-primary" data-auth-mode="login">Entre para criar uma comunidade</button>'}
   <div class="community-grid">${cards}</div>`;
 }
 
@@ -565,6 +612,7 @@ function act(action) {
 }
 
 document.addEventListener('click', async event => {
+  if (event.isTrusted && !desktopAudioUnlocked) desktopAudioUnlocked = true;
   if (!event.target.closest('.account-wrap')) closeAccountMenu();
   const target = event.target.closest('button,[data-open]'); if (!target) return;
   if (target.closest('.account-menu')) closeAccountMenu();
@@ -644,6 +692,23 @@ document.addEventListener('click', async event => {
   }
   if (target.dataset.open) { openDetail(target.dataset.open); return; }
   if (target.dataset.community) { community = target.dataset.community; category = ''; query = ''; document.querySelector('#search').value = ''; setView('feed'); initializeBackend(1).then(() => render()); return; }
+  if (target.dataset.communityJoin) {
+    if (!currentUser()) { openAuth(); return; }
+    const joined = communities.find(item => item.id === target.dataset.communityJoin)?.joined;
+    try {
+      await apiRequest(`/api/communities/${encodeURIComponent(target.dataset.communityJoin)}${joined ? '/members/me' : '/join'}`, { method: joined ? 'DELETE' : 'POST' });
+      await loadCommunities(); renderCommunities(); notify(joined ? 'Você saiu da comunidade.' : 'Você entrou na comunidade.');
+    } catch (error) { notify(error.message); }
+    return;
+  }
+  if (target.dataset.communityDelete) {
+    const item = communities.find(value => value.id === target.dataset.communityDelete);
+    if (item && confirm(`Excluir a comunidade “${item.name}”?`)) {
+      try { await apiRequest(`/api/communities/${encodeURIComponent(item.id)}`, { method: 'DELETE' }); await loadCommunities(); renderCommunities(); notify('Comunidade excluída.'); }
+      catch (error) { notify(error.message); }
+    }
+    return;
+  }
   if (target.dataset.category !== undefined) { category = target.dataset.category; community = ''; query = ''; document.querySelector('#search').value = ''; page = 1; setView('feed'); initializeBackend(1).then(() => render()); return; }
   if (target.dataset.page) { page = Number(target.dataset.page); render(); return; }
   if (target.dataset.adminTab) { adminTab = target.dataset.adminTab; render(); return; }
@@ -655,6 +720,9 @@ document.addEventListener('click', async event => {
 });
 
 document.querySelector('#account-button').addEventListener('click', () => act('account'));
+document.addEventListener('pointerdown', event => {
+  if (!event.target.closest('button, input, textarea, select, dialog')) unlockDesktopAudio();
+}, { passive: true });
 document.addEventListener('keydown', event => { if (event.key === 'Escape') closeAccountMenu(); });
 document.querySelector('#search').addEventListener('input', event => {
   query = event.target.value; category = ''; community = ''; page = 1; if (view !== 'feed') view = 'feed'; render();
@@ -778,6 +846,23 @@ document.addEventListener('keydown', event => {
 });
 
 document.addEventListener('submit', async event => {
+  if (event.target.id === 'community-create-form') {
+    event.preventDefault();
+    const form = new FormData(event.target);
+    try {
+      await apiRequest('/api/communities', { method: 'POST', body: JSON.stringify({ name: String(form.get('name')).trim(), category: String(form.get('category')).trim(), description: String(form.get('description')).trim() }) });
+      await loadCommunities(); renderCommunities(); notify('Comunidade criada.');
+    } catch (error) { notify(error.message); }
+    return;
+  }
+  if (event.target.matches('[data-community-invite]')) {
+    event.preventDefault();
+    const slug = event.target.dataset.communityInvite;
+    const email = String(new FormData(event.target).get('email')).trim();
+    try { await apiRequest(`/api/communities/${encodeURIComponent(slug)}/members`, { method: 'POST', body: JSON.stringify({ email }) }); await loadCommunities(); renderCommunities(); notify('Pessoa adicionada à comunidade.'); }
+    catch (error) { notify(error.message); }
+    return;
+  }
   if (event.target.id === 'auth-form') {
     event.preventDefault(); const form = new FormData(event.target), email = String(form.get('email')).trim().toLowerCase(), password = String(form.get('password'));
     try {
@@ -866,6 +951,10 @@ document.addEventListener('submit', async event => {
   }
 });
 
+async function loadCommunities() {
+  try { communities = await apiRequest('/api/communities'); } catch { /* Mantém a lista local até o backend estar disponível. */ }
+}
+
 async function initializeBackend(pageNumber = 1) {
   try {
     const params = new URLSearchParams({ page: String(pageNumber), perPage: '12' });
@@ -873,6 +962,7 @@ async function initializeBackend(pageNumber = 1) {
     if (category) params.set('category', category);
     if (query.trim()) params.set('q', query.trim());
   const me = await apiRequest('/api/me').catch(() => null);
+  await loadCommunities();
   const clipPayload = await apiRequest(`/api/clips?${params}`);
     const serverClips = Array.isArray(clipPayload) ? clipPayload : (clipPayload?.data || []);
     serverMeta = clipPayload?.meta || null; serverPage = pageNumber;
